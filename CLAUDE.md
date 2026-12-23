@@ -39,6 +39,7 @@ bdc-portfolio-parser/
 │   ├── website.py                 # polite portfolio-company website scrape
 │   ├── execs.py                   # rank execs from scraped website
 │   ├── validate.py                # (v0) post-parse validator — profile-agnostic
+│   ├── mcp_server.py              # read-only MCP server over data/ CSVs — `bdc-mcp`, stdio only
 │   ├── ai/
 │   │   ├── llm.py                 # provider-agnostic langchain factory
 │   │   └── rate_parser.py         # regex-first, LLM-fallback rate extractor
@@ -53,7 +54,7 @@ bdc-portfolio-parser/
 │   ├── judge_prompt.md
 │   ├── run_eval.py
 │   └── snapshots/                 # checked-in regression baselines
-├── tests/                     # pytest, 46 offline tests, sub-second
+├── tests/                     # pytest, 117 offline tests, a few seconds
 ├── data/                      # generated CSV + JSON, checked in as samples
 ├── raw/                       # cached EDGAR HTML, gitignored
 └── .claude/settings.local.json    # tool-permission allowlist, tracked on purpose
@@ -160,7 +161,8 @@ Do not leave both retrievers shipped in parallel.
 ## Workflow Conventions
 
 - **Package, not scripts.** `pip install -e .` exposes the `bdc-parse` CLI.
-  All commands route through `src/bdc_parser/cli.py`. Run from project root
+  All commands route through `src/bdc_parser/cli.py`, except the `bdc-mcp`
+  server, which has its own entry point in `mcp_server.py`. Run from project root
   with the venv interpreter (`.\venv\Scripts\python.exe -m bdc_parser.cli ...`
   or `bdc-parse ...` once installed).
 - **Pipeline order matters.** `fetch` must populate `raw/` before `schedule`
@@ -194,8 +196,8 @@ Patterns to keep using:
 ## Pytest / Lint / Commit Conventions
 
 - **Pytest** is configured (see `pyproject.toml [tool.pytest.ini_options]`).
-  Tests live in `tests/`, mirror `src/bdc_parser/` filenames. 85 offline
-  tests, sub-second. Every test runs offline — no live LLM is ever invoked:
+  Tests live in `tests/`, mirror `src/bdc_parser/` filenames. 117 offline
+  tests, a few seconds. Every test runs offline — no live LLM is ever invoked:
   the qa/ tests inject retrieval results and monkeypatch `get_model`, and the
   rate-parser/qa tests delete provider API keys so nothing reaches a real
   provider. Add validator and qa/ tests in the same pattern — offline by
