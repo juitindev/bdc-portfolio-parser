@@ -7,7 +7,7 @@ Parse SEC EDGAR Business Development Company (BDC) 10-K filings into structured 
 - **Regex-first rate parsing.** Structured `RateTerms` (reference, spread, floor, cash, PIK) are extracted by pattern matching. The package works with no API key. An LLM is invoked only as a fallback when the regex result is incomplete and a provider key is present.
 - **Provider-agnostic.** Anthropic, OpenAI, Google — switch with one env var.
 - **One BDC per profile.** Adding a new BDC is a YAML file with ticker, name, and CIK. Parsing is generic; the section labels (Control / Affiliate / Non-control) come from the Investment Company Act and apply to every BDC.
-- **Tested.** 85 offline unit tests, sub-second runtime.
+- **Tested.** 117 offline tests, a few seconds to run.
 
 A worked example using Fidus Investment Corp's FY2025 10-K is included in `data/` — 241 investment rows, 103 portfolio companies, $1,324,753K total fair value, reconciled to the audited Total Investments line.
 
@@ -32,6 +32,56 @@ Sources:
 [2] [FDUS 10-K | Item 7 (Management's Discussion and Analysis ...) | chars 625182-629692]
 [3] [FDUS 10-K | Item 1 (Business) | chars 319520-322970]
 ```
+
+## Use it from Claude (MCP)
+
+`bdc-mcp` is a small, read-only [MCP](https://modelcontextprotocol.io) server that lets Claude Desktop and Claude Code query the parsed portfolio data. It runs locally over stdio and reads the FDUS sample checked in under `data/`, so it works on a fresh clone with no network, API key or `raw/` cache. It needs Python 3.11+ (the rest of the package supports 3.10).
+
+**Install** (Windows PowerShell; keep the `-e`, because the server reads `data/` from the clone):
+
+```powershell
+git clone https://github.com/juitindev/bdc-portfolio-parser.git
+cd bdc-portfolio-parser
+python -m venv venv
+.\venv\Scripts\python.exe -m pip install -e ".[mcp]"
+```
+
+**Claude Code**, from the repo root:
+
+```powershell
+claude mcp add bdc-portfolio -- "$PWD\venv\Scripts\bdc-mcp.exe"
+```
+
+On macOS / Linux: `claude mcp add bdc-portfolio -- "$PWD/venv/bin/bdc-mcp"`. Run `/mcp` inside Claude Code to check the connection.
+
+**Claude Desktop (Windows)**: add this to `%APPDATA%\Claude\claude_desktop_config.json`, with the full path to your clone, then fully quit and reopen the app:
+
+```json
+{
+  "mcpServers": {
+    "bdc-portfolio": {
+      "command": "C:\\path\\to\\bdc-portfolio-parser\\venv\\Scripts\\bdc-mcp.exe"
+    }
+  }
+}
+```
+
+**Tools**
+
+| Tool | What it returns |
+|---|---|
+| `list_bdcs()` | Available BDCs, whether each has parsed data, units, source filing |
+| `top_holdings(ticker, limit)` | Companies ranked by total fair value, with share of portfolio |
+| `get_company(ticker, name)` | Every investment in one company; partial names work, and several matches return the candidate names |
+| `search_holdings(ticker, industry, investment_type, min_fair_value, limit)` | Individual investments, all filters optional, with the count and total of all matches |
+
+Every result states its units (FDUS: thousands of USD) and the source filing. Where the filing shows a dash, the value is `null`, not 0. `limit` is 1–50.
+
+**Example questions** (figures are from actual tool output, FDUS FY2025 10-K)
+
+- *"What are FDUS's three largest holdings?"* → `top_holdings`: Pfanstiehl, Inc. ($40,995K, 3.09% of the portfolio), InductiveHealth Informatics, LLC ($38,389K, 2.90%) and Fishbowl Solutions, LLC ($35,063K, 2.65%), out of 103 companies and $1,324,753K total fair value.
+- *"What does FDUS hold in InductiveHealth?"* → `get_company`: four investments worth $38,389K in total: two first lien loans ($35,065K and $2,994K, both at S+7.75% with a 2.00% floor, maturing 9/20/2028), preferred equity ($330K), and common equity with no fair value shown in the filing.
+- *"How much first lien debt does FDUS have in healthcare?"* → `search_holdings`: seven investments with $91,080K total fair value, the largest being InductiveHealth ($35,065K), VMS MSO ($14,923K) and Tedia Company ($14,100K).
 
 ## Install
 
@@ -272,6 +322,7 @@ src/bdc_parser/
 ├── deepdive.py            # filing-side extraction for one company
 ├── website.py             # polite WordPress / static-HTML scraper
 ├── execs.py               # rank top executives by title seniority
+├── mcp_server.py          # read-only MCP server (`bdc-mcp`)
 ├── profiles/
 │   ├── __init__.py        # load_profile(ticker)
 │   └── fdus.yaml

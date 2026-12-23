@@ -25,10 +25,13 @@ ai = ["langchain>=1.0"]
 anthropic = ["langchain>=1.0", "langchain-anthropic>=0.3"]
 openai = ["langchain>=1.0", "langchain-openai>=0.3"]
 qa = ["qdrant-client>=1.7", "sentence-transformers>=2.3"]
+# The MCP SDK v2 needs Python 3.11+; on 3.10 this extra installs nothing.
+mcp = ["mcp>=2.0,<3; python_version >= '3.11'"]
 dev = ["pytest>=8.0", "pytest-mock>=3.12"]
 
 [project.scripts]
 bdc-parse = "bdc_parser.cli:main"
+bdc-mcp = "bdc_parser.mcp_server:main"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/bdc_parser"]
